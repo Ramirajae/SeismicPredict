@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SeismicPredict - Modèle ML Actif</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #1e3a5f;
+            --secondary: #2d5a87;
+            --accent: #e67e22;
+            --accent-hover: #d35400;
+            --success: #27ae60;
+            --danger: #e74c3c;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .navbar-custom {
+            background: rgba(15, 32, 39, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: #fff !important;
+        }
+        
+        .navbar-brand i { color: var(--accent); margin-right: 10px; }
+        
+        .status-badge {
+            background: rgba(39, 174, 96, 0.2);
+            color: #2ecc71;
+            border: 1px solid rgba(39, 174, 96, 0.3);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+        
+        .status-badge.offline {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+            border-color: rgba(231, 76, 60, 0.3);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+        }
+        
+        .card-header-custom {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 16px 16px 0 0 !important;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+        
+        .form-control-custom {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 12px 15px;
+            transition: all 0.3s;
+            background: #f8f9fa;
+        }
+        
+        .form-control-custom:focus {
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 0.2rem rgba(45, 90, 135, 0.25);
+            background: white;
+        }
+        
+        .input-group-text-custom {
+            background: var(--secondary);
+            color: white;
+            border: none;
+            border-radius: 0 10px 10px 0;
+        }
+        
+        .btn-predict {
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            border: none;
+            color: white;
+            padding: 14px 30px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+        }
+        
+        .btn-predict:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(230, 126, 34, 0.5);
+            color: white;
+        }
+        
+        .btn-predict:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
+        .btn-preset {
+            border: 2px solid;
+            border-radius: 10px;
+            padding: 10px 15px;
+            font-weight: 500;
+            transition: all 0.3s;
+            background: transparent;
+        }
+        
+        .btn-preset-japan { border-color: #e74c3c; color: #e74c3c; }
+        .btn-preset-japan:hover { background: #e74c3c; color: white; }
+        
+        .btn-preset-california { border-color: #f39c12; color: #f39c12; }
+        .btn-preset-california:hover { background: #f39c12; color: white; }
+        
+        .btn-preset-chile { border-color: #3498db; color: #3498db; }
+        .btn-preset-chile:hover { background: #3498db; color: white; }
+        
+        .btn-preset-turkey { border-color: #9b59b6; color: #9b59b6; }
+        .btn-preset-turkey:hover { background: #9b59b6; color: white; }
+        
+        .result-card {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 14px;
+            padding: 20px;
+            text-align: center;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .result-card:hover { border-color: var(--secondary); transform: scale(1.02); }
+        
+        .result-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+        
+        .result-lat { color: #2980b9; }
+        .result-lon { color: #8e44ad; }
+        .result-conf { color: #27ae60; }
+        
+        .result-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        #map {
+            height: 450px;
+            border-radius: 14px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+        }
+        
+        .spinner-custom {
+            width: 3rem;
+            height: 3rem;
+            border-width: 0.3rem;
+            color: var(--accent);
+        }
+        
+        .alert-api {
+            border-radius: 12px;
+            border: none;
+            padding: 15px 20px;
+        }
+        
+        .alert-api.error {
+            background: linear-gradient(135deg, #fee, #fcc);
+            color: #c33;
+        }
+        
+        .alert-api.success {
+            background: linear-gradient(135deg, #efe, #cfc);
+            color: #363;
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .animate-in { animation: fadeInUp 0.6s ease-out; }
+        
+        .footer-custom {
+            background: rgba(15, 32, 39, 0.9);
+            color: rgba(255,255,255,0.7);
+            padding: 20px 0;
+            margin-top: 40px;
+        }
+        
+        .model-badge {
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 8px 15px;
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-globe-americas"></i>SeismicPredict
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <span class="model-badge" id="modelInfo">
+                    <i class="fas fa-microchip me-1"></i>Chargement...
+                </span>
+                <span class="status-badge" id="statusBadge">
+                    <i class="fas fa-circle me-1" style="font-size: 8px;"></i>Vérification...
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-4">
+        
+        <!-- Alert API -->
+        <div id="apiAlert" class="alert-api mb-4" style="display: none;"></div>
+
+        <div class="row g-4">
+            
+            <!-- Left Column -->
+            <div class="col-lg-4">
+                
+                <!-- Presets -->
+                <div class="glass-card mb-3">
+                    <div class="card-header-custom">
+                        <i class="fas fa-map-marker-alt me-2"></i>Préréglages
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <button class="btn btn-preset btn-preset-japan w-100" onclick="loadPreset('japan')">
+                                    <i class="fas fa-torii-gate me-1"></i>Japon
+                                </button>
+                            </div>
+                            <div class="col-6">
+                                <button class="btn btn-preset btn-preset-california w-100" onclick="loadPreset('california')">
+                                    <i class="fas fa-sun me-1"></i>Californie
+                                </button>
+                            </div>
+                            <div class="col-6">
+                                <button class="btn btn-preset btn-preset-chile w-100" onclick="loadPreset('chile')">
+                                    <i class="fas fa-mountain me-1"></i>Chili
+                                </button>
+                            </div>
+                            <div class="col-6">
+                                <button class="btn btn-preset btn-preset-turkey w-100" onclick="loadPreset('turkey')">
+                                    <i class="fas fa-mosque me-1"></i>Turquie
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form -->
+                <div class="glass-card">
+                    <div class="card-header-custom">
+                        <i class="fas fa-sliders-h me-2"></i>Paramètres du Séisme
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="predictForm">
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-bolt text-warning me-1"></i>Magnitude
+                                </label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control form-control-custom" id="mag" 
+                                           step="0.1" min="0" max="10" value="5.2" required>
+                                    <span class="input-group-text input-group-text-custom">Mw</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-arrow-down text-info me-1"></i>Profondeur
+                                </label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control form-control-custom" id="depth" 
+                                           step="0.1" min="0" max="700" value="15.0" required>
+                                    <span class="input-group-text input-group-text-custom">km</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-compass text-secondary me-1"></i>Gap
+                                </label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control form-control-custom" id="gap" 
+                                           step="0.1" min="0" max="360" value="120" required>
+                                    <span class="input-group-text input-group-text-custom">°</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-broadcast-tower text-success me-1"></i>NST (Stations)
+                                </label>
+                                <input type="number" class="form-control form-control-custom" id="nst" 
+                                       step="1" min="1" value="45" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-ruler text-primary me-1"></i>Distance Min (dmin)
+                                </label>
+                                <input type="number" class="form-control form-control-custom" id="dmin" 
+                                       step="0.01" min="0" value="2.5" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-wave-square text-danger me-1"></i>RMS
+                                </label>
+                                <input type="number" class="form-control form-control-custom" id="rms" 
+                                       step="0.01" min="0" value="0.8" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-calculator text-dark me-1"></i>MagNst
+                                </label>
+                                <input type="number" class="form-control form-control-custom" id="magNst" 
+                                       step="1" min="0" value="30" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="fas fa-tag text-muted me-1"></i>Type de Magnitude
+                                </label>
+                                <select class="form-select form-control-custom" id="magType">
+                                    <option value="ml">ml (Local)</option>
+                                    <option value="mb">mb (Body Wave)</option>
+                                    <option value="mw" selected>mw (Moment)</option>
+                                    <option value="ms">ms (Surface)</option>
+                                    <option value="md">md (Duration)</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    <i class="far fa-clock text-info me-1"></i>Date & Heure
+                                </label>
+                                <input type="datetime-local" class="form-control form-control-custom" id="datetime" required>
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold small">MagError</label>
+                                    <input type="number" class="form-control form-control-custom" id="magError" 
+                                           step="0.01" min="0" value="0.1">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold small">Horiz. Error</label>
+                                    <input type="number" class="form-control form-control-custom" id="horizontalError" 
+                                           step="0.1" min="0" value="5.0">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-predict w-100 mt-2" id="predictBtn">
+                                <i class="fas fa-bolt"></i>Prédire avec le Modèle
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="col-lg-8">
+                
+                <!-- Map -->
+                <div class="glass-card mb-4">
+                    <div class="card-header-custom d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-map me-2"></i>Carte Interactive</span>
+                        <span class="badge bg-light text-dark">Leaflet</span>
+                    </div>
+                    <div class="card-body p-2">
+                        <div id="map"></div>
+                    </div>
+                </div>
+
+                <!-- Loading -->
+                <div id="loadingSection" class="text-center py-5" style="display: none;">
+                    <div class="spinner-border spinner-custom mb-3" role="status"></div>
+                    <p class="text-muted">Le modèle ML analyse les données...</p>
+                    <small class="text-muted">Appel API en cours</small>
+                </div>
+
+                <!-- Results -->
+                <div id="resultsSection" style="display: none;">
+                    <div class="glass-card mb-4 animate-in">
+                        <div class="card-header-custom">
+                            <i class="fas fa-chart-line me-2"></i>Résultats du Modèle
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <div class="result-card">
+                                        <div class="result-label">Latitude Prédite</div>
+                                        <div class="result-value result-lat" id="predLat">--</div>
+                                        <small class="text-muted">degrés décimaux</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="result-card">
+                                        <div class="result-label">Longitude Prédite</div>
+                                        <div class="result-value result-lon" id="predLon">--</div>
+                                        <small class="text-muted">degrés décimaux</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="result-card">
+                                        <div class="result-label">Confiance</div>
+                                        <div class="result-value result-conf" id="confidence">--</div>
+                                        <small class="text-muted">score du modèle</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 p-3 bg-light rounded-3">
+                                <h6 class="fw-bold mb-3 text-secondary">
+                                    <i class="fas fa-info-circle me-2"></i>Métriques
+                                </h6>
+                                <div class="row g-2 text-sm">
+                                    <div class="col-6 col-md-3">
+                                        <span class="text-muted">Erreur estimée:</span>
+                                        <span class="fw-bold ms-1" id="errEst">--</span>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <span class="text-muted">Distance:</span>
+                                        <span class="fw-bold ms-1" id="surfDist">--</span>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <span class="text-muted">Région:</span>
+                                        <span class="fw-bold ms-1" id="region">--</span>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <span class="text-muted">Temps API:</span>
+                                        <span class="fw-bold ms-1" id="computeTime">--</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Model Info -->
+                <div class="glass-card">
+                    <div class="card-header-custom">
+                        <i class="fas fa-microchip me-2"></i>Informations du Modèle
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3 text-center">
+                            <div class="col-6 col-md-3">
+                                <div class="p-3 bg-light rounded-3">
+                                    <i class="fas fa-brain text-primary fa-2x mb-2"></i>
+                                    <div class="fw-bold" id="modelType">--</div>
+                                    <small class="text-muted">Algorithme</small>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="p-3 bg-light rounded-3">
+                                    <i class="fas fa-bullseye text-success fa-2x mb-2"></i>
+                                    <div class="fw-bold">~0.3°</div>
+                                    <small class="text-muted">MAE Moyenne</small>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="p-3 bg-light rounded-3">
+                                    <i class="fas fa-layer-group text-warning fa-2x mb-2"></i>
+                                    <div class="fw-bold" id="featureCount">--</div>
+                                    <small class="text-muted">Features</small>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="p-3 bg-light rounded-3">
+                                    <i class="fas fa-database text-info fa-2x mb-2"></i>
+                                    <div class="fw-bold">USGS 2024</div>
+                                    <small class="text-muted">Dataset</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer-custom text-center">
+        <div class="container">
+            <p class="mb-0">SeismicPredict ML - Modèle entraîné sur données USGS 2024</p>
+        </div>
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // ── Config ──
+        const API_URL = window.location.origin; // Auto-détecte l'URL du serveur
+
+        // ── Init Map ──
+        const map = L.map('map').setView([20, 0], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+        
+        let predictionMarker = null;
+        let accuracyCircle = null;
+
+        // ── Date default ──
+        document.getElementById('datetime').value = new Date().toISOString().slice(0, 16);
+
+        // ── Presets ──
+        const presets = {
+            japan: { mag: 7.2, depth: 35, gap: 80, nst: 120, dmin: 1.2, rms: 0.6, magNst: 85, magError: 0.05, horizontalError: 2.0, magType: 'mw' },
+            california: { mag: 5.8, depth: 12, gap: 150, nst: 65, dmin: 3.5, rms: 0.9, magNst: 45, magError: 0.12, horizontalError: 4.0, magType: 'ml' },
+            chile: { mag: 6.5, depth: 45, gap: 95, nst: 90, dmin: 2.0, rms: 0.7, magNst: 70, magError: 0.08, horizontalError: 3.0, magType: 'mw' },
+            turkey: { mag: 6.8, depth: 10, gap: 110, nst: 75, dmin: 1.8, rms: 0.8, magNst: 60, magError: 0.1, horizontalError: 3.5, magType: 'mw' }
+        };
+
+        function loadPreset(name) {
+            const p = presets[name];
+            for (const [key, val] of Object.entries(p)) {
+                const el = document.getElementById(key);
+                if (el) el.value = val;
+            }
+        }
+
+        // ── Alert ──
+        function showAlert(msg, type) {
+            const alert = document.getElementById('apiAlert');
+            alert.className = `alert-api mb-4 ${type}`;
+            alert.innerHTML = msg;
+            alert.style.display = 'block';
+            setTimeout(() => alert.style.display = 'none', 8000);
+        }
+
+        // ── Get Region ──
+        function getRegionName(lat, lon) {
+            if (lat > 30 && lat < 45 && lon > 130 && lon < 150) return "Japon / Pacifique NW";
+            if (lat > 32 && lat < 42 && lon > -125 && lon < -115) return "Californie / USA";
+            if (lat > -45 && lat < -15 && lon > -80 && lon < -65) return "Chili / Amérique du Sud";
+            if (lat > 35 && lat < 42 && lon > 25 && lon < 45) return "Turquie / Méditerranée";
+            return lat > 0 ? "Hémisphère Nord" : "Hémisphère Sud";
+        }
+
+        // ── Check Health ──
+        async function checkHealth() {
+            try {
+                const res = await fetch(`${API_URL}/health`);
+                const data = await res.json();
+                const statusBadge = document.getElementById('statusBadge');
+                const modelInfo = document.getElementById('modelInfo');
+                
+                if (data.status === 'ok') {
+                    statusBadge.innerHTML = '<i class="fas fa-circle me-1" style="font-size: 8px;"></i>API Connectée';
+                    statusBadge.classList.remove('offline');
+                    modelInfo.innerHTML = `<i class="fas fa-microchip me-1"></i>${data.features_count} features`;
+                    document.getElementById('featureCount').textContent = data.features_count;
+                }
+            } catch (e) {
+                console.error('Health check failed:', e);
+                const statusBadge = document.getElementById('statusBadge');
+                statusBadge.innerHTML = '<i class="fas fa-circle me-1" style="font-size: 8px;"></i>Hors ligne';
+                statusBadge.classList.add('offline');
+                showAlert('❌ API non disponible. Vérifie que python app.py est lancé.', 'error');
+            }
+        }
+
+        // ── Submit ──
+        document.getElementById('predictForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('predictBtn');
+            const loading = document.getElementById('loadingSection');
+            const results = document.getElementById('resultsSection');
+            
+            btn.disabled = true;
+            loading.style.display = 'block';
+            results.style.display = 'none';
+
+            try {
+                // Convertir datetime en timestamp (ms)
+                const dtInput = document.getElementById('datetime').value;
+                const dt = new Date(dtInput);
+                const timestamp_ms = dt.getTime();
+
+                const payload = {
+                    time: timestamp_ms,
+                    mag: parseFloat(document.getElementById('mag').value),
+                    depth: parseFloat(document.getElementById('depth').value),
+                    gap: parseFloat(document.getElementById('gap').value),
+                    nst: parseInt(document.getElementById('nst').value),
+                    dmin: parseFloat(document.getElementById('dmin').value),
+                    rms: parseFloat(document.getElementById('rms').value),
+                    magNst: parseInt(document.getElementById('magNst').value),
+                    magError: parseFloat(document.getElementById('magError').value) || 0,
+                    horizontalError: parseFloat(document.getElementById('horizontalError').value) || 0,
+                    magType: document.getElementById('magType').value
+                };
+
+                console.log("📤 Envoi API:", payload);
+
+                const response = await fetch(`${API_URL}/predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                console.log("📥 Status HTTP:", response.status);
+
+                const result = await response.json();
+                console.log("📥 Réponse:", result);
+
+                if (!response.ok || result.error) {
+                    throw new Error(result.error || `HTTP ${response.status}`);
+                }
+
+                // ── AFFICHER RÉSULTATS ──
+                document.getElementById('predLat').textContent = result.latitude.toFixed(4) + '°';
+                document.getElementById('predLon').textContent = result.longitude.toFixed(4) + '°';
+                document.getElementById('confidence').textContent = result.confidence.toFixed(1) + '%';
+                document.getElementById('errEst').textContent = '±' + (result.error_estimate || 0).toFixed(2) + '°';
+                document.getElementById('surfDist').textContent = Math.round((result.error_estimate || 0) * 111) + ' km';
+                document.getElementById('region').textContent = getRegionName(result.latitude, result.longitude);
+                document.getElementById('computeTime').textContent = (result.compute_time_ms || 0) + ' ms';
+                document.getElementById('modelType').textContent = result.model_type || 'ML';
+
+                // ── MAP ──
+                if (predictionMarker) map.removeLayer(predictionMarker);
+                if (accuracyCircle) map.removeLayer(accuracyCircle);
+
+                predictionMarker = L.marker([result.latitude, result.longitude])
+                    .addTo(map)
+                    .bindPopup(`<b>📍 Prédiction ML</b><br>Lat: ${result.latitude.toFixed(4)}°<br>Lon: ${result.longitude.toFixed(4)}°<br><span style="color:green">Confiance: ${result.confidence.toFixed(1)}%</span>`)
+                    .openPopup();
+
+                const errorMeters = (result.error_estimate || 0.5) * 111000;
+                accuracyCircle = L.circle([result.latitude, result.longitude], {
+                    radius: errorMeters,
+                    color: 'red',
+                    fillColor: 'red',
+                    fillOpacity: 0.1,
+                    weight: 1
+                }).addTo(map);
+
+                map.setView([result.latitude, result.longitude], 6);
+
+                showAlert('✅ Prédiction réussie !', 'success');
+
+            } catch (err) {
+                console.error("❌ Erreur:", err);
+                showAlert('❌ Erreur: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                loading.style.display = 'none';
+                results.style.display = 'block';
+            }
+        });
+
+        // ── Init ──
+        checkHealth();
+        setInterval(checkHealth, 10000);
+    </script>
+    
+</body>
+</html>
